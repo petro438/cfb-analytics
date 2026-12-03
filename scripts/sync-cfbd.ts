@@ -220,17 +220,28 @@ async function syncPowerRatings() {
     bom: true,
   }) as Record<string, string>[]
 
-  // TAN 26 is the rating; HFACW is that team's home-field edge in points.
+  // Preferred format is the trimmed `team,rating,hfa` file (CFBD names).
+  // A raw TAN export also works: TAN 26 is the rating, HFACW the home edge in points.
   const rows: (string | number)[][] = []
   const skipped: string[] = []
   for (const r of records) {
-    const team = (r['Team'] ?? '').trim()
-    const rating = r['TAN 26']
+    const team = (r['team'] ?? r['Team'] ?? '').trim()
+    const rating = r['rating'] ?? r['TAN 26']
     if (!team || rating == null || rating === '') {
       if (team) skipped.push(team)
       continue
     }
-    rows.push([ratingsToCfbd(team), rating, r['HFACW'] ?? ''])
+    rows.push([ratingsToCfbd(team), rating, r['hfa'] ?? r['HFACW'] ?? ''])
+  }
+
+  // writeSheet clears the tab first, so an unreadable CSV would wipe every
+  // rating. Refuse to write instead.
+  if (rows.length === 0) {
+    const found = Object.keys(records[0] ?? {}).join(', ') || '(none)'
+    throw new Error(
+      `power-ratings.csv produced 0 rows (${records.length} records, columns: ${found}); ` +
+        'expected team,rating,hfa or Team,TAN 26,HFACW. Sheet left unchanged.'
+    )
   }
 
   const headers = ['team', 'rating', 'hfa']

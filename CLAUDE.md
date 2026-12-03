@@ -125,15 +125,17 @@ All data lives in a single Google Sheet. Tab names are defined in `lib/sheets.ts
 - CFBD advanced stats API returns nested objects; `sync-cfbd.ts` flattens to snake_case: `off_success_rate`, `def_havoc_total`, etc.
 
 ### Power ratings source
-`public/power-ratings.csv` is the TAN ratings export. Only three of its columns are used:
+`public/power-ratings.csv` is a trimmed three-column file, `team,rating,hfa`, with team names
+already in CFBD spelling — the same shape as the `power_ratings` sheet tab. It is cut down from the
+TAN ratings export, which uses only three of its columns:
 
-| Column | Use |
-|---|---|
-| `Team` | team name, normalized to CFBD via `lib/ratingsTeamMap.ts` |
-| `TAN 26` | the rating |
-| `HFACW` | that team's home-field edge, **in points** |
+| Export column | Trimmed column | Use |
+|---|---|---|
+| `Team` | `team` | team name, normalized to CFBD via `lib/ratingsTeamMap.ts` |
+| `TAN 26` | `rating` | the rating |
+| `HFACW` | `hfa` | that team's home-field edge, **in points** |
 
-`sync-cfbd.ts` writes `team`, `rating`, `hfa` to the sheet and warns about any rated team that
+The sync accepts either format, so a raw export can be dropped in as-is. `sync-cfbd.ts` writes `team`, `rating`, `hfa` to the sheet and warns about any rated team that
 matches no CFBD school. Five names need mapping (`UMass`→`Massachusetts`, `ULM`→`UL Monroe`,
 `Miami Ohio`→`Miami (OH)`, `Appalachian State`→`App State`, `San Jose State`→`San José State`);
 add to `RATINGS_TO_CFBD` if the export adds more. The orphan check runs against the latest season

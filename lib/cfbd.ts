@@ -6,15 +6,27 @@ function getKey() {
   return key
 }
 
-async function cfbdFetch<T>(path: string): Promise<T> {
+// Large responses (advanced stats) sometimes drop mid-body, which undici reports
+// as "terminated". Retry those and 5xx responses; a 4xx is a real error.
+async function cfbdFetch<T>(path: string, attempts = 3): Promise<T> {
   const url = `${CFBD_BASE}${path}`
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${getKey()}` },
-  })
-  if (!res.ok) {
-    throw new Error(`CFBD ${path} → ${res.status} ${res.statusText}`)
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${getKey()}` },
+      })
+      if (!res.ok) {
+        const err = new Error(`CFBD ${path} → ${res.status} ${res.statusText}`)
+        if (res.status < 500) throw Object.assign(err, { noRetry: true })
+        throw err
+      }
+      return (await res.json()) as T
+    } catch (err: any) {
+      if (err?.noRetry || i >= attempts) throw err
+      console.warn(`  ↻ CFBD ${path} failed (${err?.message}), retry ${i}/${attempts - 1}`)
+      await new Promise((r) => setTimeout(r, 2000 * i))
+    }
   }
-  return res.json()
 }
 
 // API returns camelCase
